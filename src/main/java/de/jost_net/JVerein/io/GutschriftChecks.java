@@ -74,15 +74,10 @@ public class GutschriftChecks
       String iban = provider.getGutschriftZahler().getIban();
       if (iban == null || iban.isEmpty())
       {
-        meldung = "Bei dem Mitglied ist keine IBAN gesetzt!";
+        meldung = "Bei dem Mitglied ist keine IBAN gesetzt! Es wird keine Überweisung erzeugt.";
         if (bugs != null)
         {
-          bugs.add(
-              new Bug(provider.getGutschriftZahler(), meldung, Bug.WARNING));
-        }
-        else
-        {
-          return meldung;
+          bugs.add(new Bug(provider.getGutschriftZahler(), meldung, Bug.HINT));
         }
       }
       else

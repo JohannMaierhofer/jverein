@@ -390,9 +390,13 @@ public class Gutschrift extends SEPASupport
     Ueberweisung ueberweisung = null;
     Buchung buchung = null;
 
-    // Überweisungen erzeugen
+    // Überweisungen erzeugen. Nur wenn eine IBAN vorhanden ist und der Betrag
+    // positiv ist.
+    boolean mitUeberweisung = ueberweisungsbetrag.signum() > 0
+        && prov.getGutschriftZahler().getIban() != null
+        && !prov.getGutschriftZahler().getIban().isEmpty();
     ueberweisung = generiereUeberweisung(prov, zweck, ueberweisungsbetrag);
-    if (ueberweisungsbetrag.signum() > 0)
+    if (mitUeberweisung)
     {
       ueberweisungen.add(ueberweisung);
       summe = summe.add(ueberweisungsbetrag);
@@ -410,7 +414,7 @@ public class Gutschrift extends SEPASupport
 
     zweck = VelocityTool.eval(map, params.verwendungszweck, true);
     ueberweisung.setVerwendungszweck(zweck);
-    if (ueberweisungsbetrag.signum() > 0)
+    if (mitUeberweisung)
     {
       ueberweisung.store();
     }
@@ -466,8 +470,13 @@ public class Gutschrift extends SEPASupport
     {
       art = "Überweisung";
     }
-    buchung = generiereBuchung(prov, betrag, name, zweck, sollbuchung, art);
-    monitor.setStatusText(MARKER + "Buchung erzeugt");
+    // Wenn es die Überweisung ist und !mitUeberweisung, dann wird diese Buchung
+    // nicht erzeugt.
+    if (art.equals("") || mitUeberweisung)
+    {
+      buchung = generiereBuchung(prov, betrag, name, zweck, sollbuchung, art);
+      monitor.setStatusText(MARKER + "Buchung erzeugt");
+    }
 
     // Buchungsdokument erzeugen
     if (params.rechnungsdokumentSpeichern && rechnung != null
@@ -826,6 +835,20 @@ public class Gutschrift extends SEPASupport
     boolean klasseInBuchung = (Boolean) Einstellungen
         .getEinstellung(Property.BUCHUNGSKLASSEINBUCHUNG);
 
+    // Ohne IBAN gibt es keine Überweisung
+    boolean mitUeberweisung = ueberweisungsbetrag.signum() > 0
+        && prov.getGutschriftZahler().getIban() != null
+        && !prov.getGutschriftZahler().getIban().isEmpty();
+
+    // Betrag für den Ausgleich. Falls nichts überwiesen wird, wird mehr
+    // ausgeglichen. Damit wird die Sollbuchung überzahlt und muss durch die
+    // manuelle Überweisung/Barauszahlung ausgeglichen werden.
+    BigDecimal echterausgleichsbetrag = ausgleichsbetrag;
+    if (!mitUeberweisung)
+    {
+      echterausgleichsbetrag = ausgleichsbetrag.add(ueberweisungsbetrag);
+    }
+
     // Fixer Betrag und Sollbuchung
     if (params.fixerBetragAbrechnen)
     {
@@ -863,7 +886,7 @@ public class Gutschrift extends SEPASupport
             .stream().sorted(Map.Entry.comparingByValue()).iterator();
 
         // Hauptbuchung erzeugen
-        Buchung bu = getBuchung(ausgleichsbetrag, "JVerein",
+        Buchung bu = getBuchung(echterausgleichsbetrag, "JVerein",
             "Buchungsausgleich für Gutschrift Nr. " + buchung.getID(), null,
             "");
         initBuchung(bu, null, key);
@@ -873,7 +896,7 @@ public class Gutschrift extends SEPASupport
         Long splitId = Long.valueOf(bu.getID());
 
         // Falls etwas erstattet wird, dann Erstattungsbuchung erzeugen
-        if (ueberweisungsbetrag.signum() > 0)
+        if (mitUeberweisung)
         {
           Buchung buch = getBuchung(ueberweisungsbetrag.negate(), "JVerein",
               "Erstattung für Gutschrift Nr. " + buchung.getID(), null,
@@ -948,7 +971,7 @@ public class Gutschrift extends SEPASupport
     }
     else
     {
-      Buchung bu = getBuchung(ausgleichsbetrag, "JVerein",
+      Buchung bu = getBuchung(echterausgleichsbetrag, "JVerein",
           "Buchungsausgleich für Gutschrift Nr. " + buchung.getID(), null, "");
 
       List<SollbuchungPosition> positionen = sollb.getSollbuchungPositionList();
@@ -982,18 +1005,21 @@ public class Gutschrift extends SEPASupport
       }
 
       // Einzahlungen erstatten
-      for (Buchung b : sollb.getBuchungList())
+      if (mitUeberweisung)
       {
-        Buchung buch = getBuchung(b.getBetrag().negate(), "JVerein",
-            "Erstattung für Gutschrift Nr. " + buchung.getID(), null,
-            "Überweisung");
-        buch.setBuchungsartId(b.getBuchungsartId());
-        buch.setBuchungsklasseId(b.getBuchungsklasseId());
-        buch.setSteuer(b.getSteuer());
-        buch.setSollbuchung(sollb);
-        buch.setSplitTyp(SplitbuchungTyp.SPLIT);
-        buch.setSplitId(splitId);
-        splitBuchung.addBuchung(buch);
+        for (Buchung b : sollb.getBuchungList())
+        {
+          Buchung buch = getBuchung(b.getBetrag().negate(), "JVerein",
+              "Erstattung für Gutschrift Nr. " + buchung.getID(), null,
+              "Überweisung");
+          buch.setBuchungsartId(b.getBuchungsartId());
+          buch.setBuchungsklasseId(b.getBuchungsklasseId());
+          buch.setSteuer(b.getSteuer());
+          buch.setSollbuchung(sollb);
+          buch.setSplitTyp(SplitbuchungTyp.SPLIT);
+          buch.setSplitId(splitId);
+          splitBuchung.addBuchung(buch);
+        }
       }
       splitBuchung.store();
     }
