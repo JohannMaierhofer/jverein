@@ -22,9 +22,9 @@ import de.jost_net.JVerein.server.DDLTool.Table;
 import de.willuhn.util.ApplicationException;
 import de.willuhn.util.ProgressMonitor;
 
-public class Update0526 extends AbstractDDLUpdate
+public class Update0527 extends AbstractDDLUpdate
 {
-  public Update0526(String driver, ProgressMonitor monitor, Connection conn)
+  public Update0527(String driver, ProgressMonitor monitor, Connection conn)
   {
     super(driver, monitor, conn);
   }
