@@ -16,12 +16,10 @@ package de.jost_net.JVerein.rmi;
 
 import java.rmi.RemoteException;
 
-public interface Teilnehmer extends JVereinDBObject
+import de.jost_net.JVerein.server.IMitglied;
+
+public interface Teilnehmer extends JVereinDBObject, IMitglied
 {
-  public Mitglied getMitglied() throws RemoteException;
-
-  public void setMitglied(Integer mitglied) throws RemoteException;
-
   public Veranstaltung getVeranstaltung() throws RemoteException;
 
   public void setVeranstaltung(Long veranstaltung) throws RemoteException;
